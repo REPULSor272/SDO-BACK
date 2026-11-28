@@ -130,6 +130,19 @@ VALUES ('teacher', '$2b$12$Zjte0t1hy0QnGzpmnTwJde8XYqhiLo/cv6fivmzkjMemePpfgCVb6
        ('student', '$2b$12$5ImiBdOUuTQUa.vd2ny77.C/0z680mp4NgYTNBz2FbifEJJjQGrii', 'student', 1, 'Очная',
         'Василий', 'Шубенок', 'Валерьевич');
 
+INSERT INTO "User" (username, password, "roleType", "studyGroup", form_education, first_name, last_name,
+                    middle_name)
+VALUES ('student1', '$2b$12$XNbHnyBI78ZbxKR8qNJ4T.hu5sPDfxD2Oct8jjXcoBv2vQn5KpuWm', 'student', 1, 'Очная', 'Алексей', 'Иванов', 'Сергеевич'),
+       ('student2', '$2b$12$XCG.swwpv36LOszqxPkAMOpcnALtuxFLIRDtxvaIUeluQebRk2H96', 'student', 1, 'Очная', 'Мария', 'Петрова', 'Андреевна'),
+       ('student3', '$2b$12$nt0Z.Lt9VP/ovGYz/76jOecfPfr9bwV8e7mIn26ekNjqSrBmNzHsW', 'student', 1, 'Очная', 'Дмитрий', 'Смирнов', 'Игоревич'),
+       ('student4', '$2b$12$NhucCNA5T5TlbFvzCdXdI.ofYgVBFXGGlYq/IYMCwEIujP1FTzkPO', 'student', 1, 'Очная', 'Анна', 'Кузнецова', 'Викторовна'),
+       ('student5', '$2b$12$OrYQFb7jDolx/vs27jtPHe1E3XxVTFx8M8fYRmK0.EiCQLNpQWCb2', 'student', 1, 'Очная', 'Никита', 'Попов', 'Олегович'),
+       ('student6', '$2b$12$AaMz/DopQNRWfqKbyzji1uJ1TPC6PtfsFDt7ZHvscxUDwYJ1hqFG6', 'student', 2, 'Очная', 'Екатерина', 'Соколова', 'Павловна'),
+       ('student7', '$2b$12$aGiTxT8qt586M1w0UZdyvOtHnzSmKl4zwuBsgS7EXX6HCrb8uUxwa', 'student', 2, 'Очная', 'Артём', 'Лебедев', 'Максимович'),
+       ('student8', '$2b$12$tdxW1T2ujsqThuo0p1Ec7.dCCPPY74T6eFinMamLlidNKZwa7pn96', 'student', 2, 'Очная', 'Ольга', 'Козлова', 'Дмитриевна'),
+       ('student9', '$2b$12$RMkIO5ZnqMXc.V/XHpajEua1mFcTWDFi6TpdMKHq0N6eZtbrsuIDm', 'student', 2, 'Очная', 'Кирилл', 'Новиков', 'Александрович'),
+       ('student10', '$2b$12$dLuTL0YVXmMjkjdLml1csOZqMiFKW0F7fp3y1nJgGsRqW0GuZlUfS', 'student', 2, 'Очная', 'Полина', 'Морозова', 'Евгеньевна');
+
 INSERT INTO "TeacherHasGroups" (teacher_id, group_id)
 VALUES (1, 1),
        (1, 2);
