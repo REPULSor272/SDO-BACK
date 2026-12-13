@@ -55,6 +55,7 @@ class TaskBaseSchema(BaseModel):
     max_execution_time_sec: Optional[float] = None
     max_memory_mb: Optional[float] = None
     max_variables: Optional[int] = None
+    allowed_libs: list[str] = []
     subject_id: int
     group_id: Optional[int] = None
 
@@ -98,5 +99,6 @@ class DetailLab(BaseModel):
     max_execution_time_sec: Optional[float] = None
     max_memory_mb: Optional[float] = None
     max_variables: Optional[int] = None
+    allowed_libs: list[str] = []
     max_attempts: int = 100
     test_cases: List[TestCaseSchema]

@@ -1,8 +1,6 @@
 import ast
-import contextlib
+import asyncio
 from enum import IntEnum
-import io
-import threading
 import time
 import re
 from typing import List, Dict
@@ -171,7 +169,7 @@ def _count_python_variables(code_str: str) -> int | None:
     """
     try:
         tree = ast.parse(code_str)
-    except SyntaxError:
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return None
     return len({
         node.id
@@ -179,6 +177,7 @@ def _count_python_variables(code_str: str) -> int | None:
         if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store)
     })
 
+MAX_CODE_CHARS = 200_000
 
 def _limit_fail(message: str, code_length: int | None = None) -> dict:
     return {
@@ -201,6 +200,7 @@ async def run_c_sharp_tests(
     max_execution_time_sec: float | None = None,
     max_memory_mb: float | None = None,
     max_variables: int | None = None,
+    allowed_libs: list[str] | None = None,
 ) -> dict:
     cs_service_cfg = get_settings().cs_app
 
@@ -294,6 +294,7 @@ async def run_tests(
     max_execution_time_sec: float | None = None,
     max_memory_mb: float | None = None,
     max_variables: int | None = None,
+    allowed_libs: list[str] | None = None,
 ) -> dict:
     test_cases = get_test_cases_by_task(task_id)
     if not test_cases:
@@ -315,6 +316,12 @@ async def run_tests(
             code_length=code_length,
         )
 
+    if len(code_str) > MAX_CODE_CHARS:
+        return _limit_fail(
+            f"Файл с решением слишком большой: максимум {MAX_CODE_CHARS} символов.",
+            code_length=code_length,
+        )
+
     if max_variables is not None:
         variables_count = _count_python_variables(code_str)
         if variables_count is not None and variables_count > max_variables:
@@ -325,41 +332,71 @@ async def run_tests(
 
     per_case_timeout = max_execution_time_sec if max_execution_time_sec is not None else 5
 
+    runner_cfg = get_settings().py_runner
+    runner_url = f"http://{runner_cfg.host}:{runner_cfg.port}/run"
+    request_timeout = 150
+
+    try:
+        response = await asyncio.to_thread(
+            requests.post,
+            runner_url,
+            json={
+                "code": code_str,
+                "inputs": [test_case.inp for test_case in test_cases],
+                "timeout_sec": per_case_timeout,
+                "memory_mb": max_memory_mb,
+                "allowed_libs": allowed_libs or [],
+            },
+            timeout=request_timeout,
+        )
+        response.raise_for_status()
+        run_results = response.json()["results"]
+    except (requests.RequestException, ValueError, KeyError):
+        return _limit_fail(
+            "Сервис проверки кода временно недоступен. Попробуйте позже.",
+            code_length=code_length,
+        )
+
+    peak_memory_mb = None
+
     for index, test_case in enumerate(test_cases):
         input_data = test_case.inp
         expected_output = test_case.out
 
-        code_with_input = f"import sys\ninput = lambda: '{input_data}'\n{code_str}"
+        if index >= len(run_results):
+            return _limit_fail(
+                "Сервис проверки кода вернул неполный результат. Попробуйте позже.",
+                code_length=code_length,
+            )
+        run_result = run_results[index]
+        run_status = run_result.get("status")
 
-        output = io.StringIO()
-        start_time = time.time()
-        execute_status = True
-
-        def exec_code():
-            try:
-                with contextlib.redirect_stdout(output):
-                    exec(code_with_input)
-            except Exception as e:
-                nonlocal execute_status
-                execute_status = False
-                output.write(f"Error executing code: {e}")
-
-        thread = threading.Thread(target=exec_code)
-        thread.start()
-        thread.join(timeout=per_case_timeout)
-
-        if thread.is_alive():
-            output.write("Execution timed out.")
-            thread.join()
+        if run_status == "timeout":
             return _limit_fail(
                 f"Превышено время выполнения: лимит {per_case_timeout} сек.",
                 code_length=code_length,
             )
 
-        end_time = time.time()
-        execution_time = round(end_time - start_time, 3)
+        if run_status == "memory_exceeded":
+            peak = run_result.get("peak_memory_mb")
+            if peak is not None and max_memory_mb is not None:
+                message = f"Превышен лимит памяти: {peak:.2f} МБ (лимит {max_memory_mb})."
+            else:
+                message = "Превышен допустимый объём памяти."
+            return _limit_fail(message, code_length=code_length)
+
+        if run_status == "error" and (run_result.get("error") or "").startswith("Библиотека '"):
+            return _limit_fail(run_result["error"] + ".", code_length=code_length)
+
+        execution_time = round(run_result.get("elapsed_sec") or 0.0, 3)
         total_execution_time += execution_time
-        result = output.getvalue()
+        result = run_result.get("stdout") or ""
+        if run_status == "error":
+            result += f"Error executing code: {run_result.get('error')}"
+
+        peak = run_result.get("peak_memory_mb")
+        if peak is not None:
+            peak_memory_mb = max(peak_memory_mb or 0.0, peak)
 
         if max_execution_time_sec is not None and execution_time > max_execution_time_sec:
             return _limit_fail(
@@ -380,10 +417,10 @@ async def run_tests(
     return {
         "total_execution_time": round(total_execution_time, 3),
         "code_length": code_length,
+        "memory_used_mb": round(peak_memory_mb, 4) if peak_memory_mb is not None else None,
         "execution_status": "Success",
         "status": "Success"
     }
-
 
 # main testing function
 async def check_file(
@@ -397,6 +434,7 @@ async def check_file(
     max_execution_time_sec: float | None = None,
     max_memory_mb: float | None = None,
     max_variables: int | None = None,
+    allowed_libs: list[str] | None = None,
 ) -> TestCase:
 
     variables_used = (
@@ -410,6 +448,7 @@ async def check_file(
         "max_execution_time_sec": max_execution_time_sec,
         "max_memory_mb": max_memory_mb,
         "max_variables": max_variables,
+        "allowed_libs": allowed_libs,
     }
 
     match subject_id:
@@ -449,6 +488,7 @@ async def check_file(
             user_output="",
             execution_time=test_result["total_execution_time"],
             code_length=test_result.get("code_length", 0),
+            memory_used_mb=test_result.get("memory_used_mb"),
             execution_status=test_result["status"],
             variables_used=variables_used
         )

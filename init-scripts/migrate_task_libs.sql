@@ -1,0 +1,1 @@
+ALTER TABLE "Task" ADD COLUMN IF NOT EXISTS "allowedLibs" JSONB NOT NULL DEFAULT '[]'::jsonb;

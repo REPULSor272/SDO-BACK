@@ -1,6 +1,6 @@
 from typing import Union, Type, Any
 
-from sqlalchemy import create_engine, Column, Integer, String, ForeignKey, Table, Boolean, Float, func, case, UniqueConstraint
+from sqlalchemy import create_engine, Column, Integer, String, ForeignKey, Table, Boolean, Float, func, case, UniqueConstraint, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship, sessionmaker, InstrumentedAttribute
@@ -126,6 +126,7 @@ class Task(Base):
     maxExecutionTimeSec = Column(Float, nullable=True)
     maxMemoryMb = Column(Float, nullable=True)
     maxVariables = Column(Integer, nullable=True)
+    allowedLibs = Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     status = Column(String, nullable=False)
     Subject_id = Column(Integer, ForeignKey('Subject.id', ondelete='CASCADE'), nullable=False)
     Group_id = Column(Integer, ForeignKey('Group.id', ondelete='SET NULL'), nullable=True)

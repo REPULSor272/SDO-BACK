@@ -37,7 +37,12 @@ async def upload_solution(task_id: int, authorization: str = Header(...), file: 
             content={"error": check_result[1]}
         )
 
-    file_content = await file.read()
+    file_content = await file.read(1_000_000 + 1)
+    if len(file_content) > 1_000_000:
+        return JSONResponse(
+            status_code=HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+            content={"error": "Файл слишком большой (максимум 1 МБ)"}
+        )
 
     decode_result = decode_python_source(file_content)
     if not decode_result[0]:
@@ -127,6 +132,7 @@ async def test_solution(task_id: int, authorization: str = Header(...)):
         task_data.get('max_execution_time_sec'),
         task_data.get('max_memory_mb'),
         task_data.get('max_variables'),
+        task_data.get('allowed_libs') or [],
     )
 
     response = ResponseTest(
@@ -208,6 +214,7 @@ async def get_task_info(task_id: int, authorization: str = Header(...)):
             max_execution_time_sec = task_data.get('max_execution_time_sec'),
             max_memory_mb = task_data.get('max_memory_mb'),
             max_variables = task_data.get('max_variables'),
+            allowed_libs = task_data.get('allowed_libs') or [],
             solutions=solutions_info,
         ).model_dump()
     )
@@ -258,7 +265,9 @@ async def delete_solution(solution_id: int, authorization: str = Header(...)):
     user_role = auth_data.get("roleType")
     user_id = auth_data.get("user_id")  # Уточнить название поля
 
-    if user_role not in ("teacher", "student"):
+    
+    
+    if user_role != "teacher":
         return JSONResponse(
             status_code=HTTPStatus.FORBIDDEN,
             content={"detail": "Access denied"}

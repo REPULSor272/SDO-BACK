@@ -22,6 +22,7 @@ class TaskInfo(BaseModel):
     max_execution_time_sec: Optional[float] = None
     max_memory_mb: Optional[float] = None
     max_variables: Optional[int] = None
+    allowed_libs: list[str] = []
     solutions: list[SolutionInfo] = []
 
 class Task(BaseModel):

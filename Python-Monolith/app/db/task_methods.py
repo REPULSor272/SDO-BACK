@@ -25,6 +25,7 @@ def get_task_data(task_id: int) -> dict | None:
                 "max_execution_time_sec": task.maxExecutionTimeSec,
                 "max_memory_mb": task.maxMemoryMb,
                 "max_variables": task.maxVariables,
+                "allowed_libs": task.allowedLibs or [],
             }
         return None
 

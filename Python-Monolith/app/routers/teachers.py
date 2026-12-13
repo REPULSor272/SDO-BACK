@@ -1,8 +1,12 @@
+import asyncio
+
+import requests
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from fastapi.responses import JSONResponse
 from http import HTTPStatus
 from typing import List, Optional
 
+from app.config.settings import get_settings
 from app.core.check_auth import check_auth
 from app.core.jwt_handler import decode_access_token
 from app.db.student_methods import get_groups_by_faculty, get_student_labs, get_student_labs_by_subject, \
@@ -178,6 +182,19 @@ async def get_subjects(request: Request):
         content=response
     )
 
+@router.get("/libs", summary="Каталог библиотек для лабораторных работ")
+async def get_libs_catalog():
+    runner_cfg = get_settings().py_runner
+    try:
+        response = await asyncio.to_thread(
+            requests.get, f"http://{runner_cfg.host}:{runner_cfg.port}/libs", timeout=60
+        )
+        response.raise_for_status()
+        catalog = response.json()
+    except (requests.RequestException, ValueError):
+        return response_with_error(HTTPStatus.BAD_GATEWAY, "Сервис проверки кода недоступен")
+    return JSONResponse(status_code=HTTPStatus.OK, content=catalog)
+
 # Создание лабораторной работы
 @router.post("/lab", response_model=CreateLabRequest)
 async def create_lab(lab: CreateLabRequest):
@@ -322,6 +339,7 @@ async def get_unpublished_task_details(lab_id: int):
         max_execution_time_sec=labs.get("max_execution_time_sec"),
         max_memory_mb=labs.get("max_memory_mb"),
         max_variables=labs.get("max_variables"),
+        allowed_libs=labs.get("allowed_libs") or [],
         test_cases=[{"id": case.get("id"), "inp": case["input"], "out": case["output"]} for case in labs.get("test_cases", [])]
     ).model_dump()
 

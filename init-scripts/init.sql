@@ -70,6 +70,7 @@ CREATE TABLE "Task"
     "maxExecutionTimeSec" DOUBLE PRECISION,
     "maxMemoryMb" DOUBLE PRECISION,
     "maxVariables" INTEGER,
+    "allowedLibs" JSONB NOT NULL DEFAULT '[]'::jsonb,
     "Subject_id"    INTEGER      NOT NULL REFERENCES "Subject" (id) ON DELETE CASCADE,
     "Group_id"      INTEGER      REFERENCES "Group" (id) ON DELETE SET NULL
 );

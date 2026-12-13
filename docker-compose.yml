@@ -14,6 +14,7 @@ services:
       - .env
     networks:
       - app-network
+      - runner-network
 
   db:
     container_name: db_postgres_sdo
@@ -45,6 +46,47 @@ services:
     networks:
       - app-network
 
+  python-runner:
+    build:
+      context: ./python-runner
+      dockerfile: Dockerfile
+    container_name: python_runner_container
+    restart: unless-stopped
+    depends_on:
+      - python-sandbox
+    environment:
+      - SANDBOX_IMAGE=sdo-python-sandbox:latest
+      - DOCKER_API_VERSION=${DOCKER_API_VERSION:-1.41}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-999}"
+    networks:
+      - runner-network
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
+
+  python-sandbox:
+    build:
+      context: ./python-sandbox
+      dockerfile: Dockerfile
+    image: sdo-python-sandbox:latest
+    container_name: python_sandbox_image
+    entrypoint: ["true"]
+    restart: "no"
+    network_mode: none
+
 networks:
   app-network:
     driver: bridge
+  runner-network:
+    driver: bridge
+    internal: true

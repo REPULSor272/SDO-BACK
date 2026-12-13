@@ -32,6 +32,10 @@ class CSAppSettings(BaseModel):
     host: str = "localhost"
     port: int = 5242
 
+class PyRunnerSettings(BaseModel):
+    host: str = "python-runner"
+    port: int = 8001
+
 class JWTSettings(BaseModel):
     secret_key: str = "secret_key"
     algorithm: str = "HS256"
@@ -43,6 +47,7 @@ class Settings(BaseModel):
     app: AppSettings
     jwt: JWTSettings
     cs_app: CSAppSettings  
+    py_runner: PyRunnerSettings
 
 
 @lru_cache(maxsize=1)
@@ -72,4 +77,9 @@ def get_settings() -> Settings:
         port=int(os.getenv("CS_APP__PORT", "5242")),
     )
 
-    return Settings(database=database, app=app, jwt=jwt_cfg, cs_app = cs_app)
+    py_runner = PyRunnerSettings(
+        host=os.getenv("PY_RUNNER__HOST", "python-runner"),
+        port=int(os.getenv("PY_RUNNER__PORT", "8001")),
+    )
+
+    return Settings(database=database, app=app, jwt=jwt_cfg, cs_app = cs_app, py_runner=py_runner)
